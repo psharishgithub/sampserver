@@ -1,0 +1,85 @@
+# SA-MP Server Docker Compose Configuration
+# This configuration sets up a San Andreas Multiplayer (SA-MP) server
+# with persistent data storage and proper networking
+
+services:
+  samp-server:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: samp-server
+    restart: unless-stopped
+    
+    # SA-MP server ports
+    ports:
+      - "7777:7777/udp"  # Main SA-MP server port
+      - "7777:7777/tcp"  # TCP for some plugins
+    
+    # Environment variables for configuration
+    environment:
+      - SAMP_HOSTNAME=SA-MP Docker Server
+      - SAMP_MAXPLAYERS=50
+      - SAMP_PASSWORD=
+      - SAMP_RCON_PASSWORD=changeme
+      - SAMP_GAMEMODE=grandlarc
+      - SAMP_ANNOUNCE=0
+      - SAMP_QUERY=1
+      - SAMP_WEBURL=www.sa-mp.com
+    
+    # Persistent volumes for server data
+    volumes:
+      - samp-logs:/app/logs
+      - samp-scriptfiles:/app/scriptfiles
+      - samp-saves:/app/saves
+      - ./server.cfg:/app/server.cfg:ro
+      - ./gamemodes:/app/gamemodes:ro
+      - ./filterscripts:/app/filterscripts:ro
+      - ./include:/app/include:ro
+      - ./npcmodes:/app/npcmodes:ro
+    
+    # Resource limits
+    deploy:
+      resources:
+        limits:
+          memory: 512M
+          cpus: '1.0'
+    
+    # Health check to monitor server status
+    healthcheck:
+      test: ["CMD", "nc", "-u", "-z", "localhost", "7777"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 60s
+    
+    # Logging configuration
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "5"
+
+  # Optional: Web-based server monitoring/admin panel
+  # Uncomment if you want to add a web interface
+  # samp-web:
+  #   image: nginx:alpine
+  #   container_name: samp-web
+  #   restart: unless-stopped
+  #   ports:
+  #     - "8080:80"
+  #   volumes:
+  #     - ./web:/usr/share/nginx/html:ro
+  #   depends_on:
+  #     - samp-server
+
+volumes:
+  samp-logs:
+    driver: local
+  samp-scriptfiles:
+    driver: local
+  samp-saves:
+    driver: local
+
+networks:
+  default:
+    name: samp-network
